@@ -17,7 +17,8 @@ Every option is a checkbox so you can run only the steps you need:
 
 ## Compatibility
 
-Tested in-game on [MeitouClient](https://meitou.kenshi.wiki) 0.24.3. Original Kenshi with RE_Kenshi uses the same `RE_Kenshi.json` rebind format and Ogre resource group folders, though map clearing has not yet been tested end-to-end in original Kenshi.
+- [MeitouClient](https://meitou.kenshi.wiki) 0.24.3: all five steps tested live in-game (0 buildings, 0 map features, 0 towns, 0 mod problems, custom heightmap at exact expected elevation).
+- Original Kenshi 1.0.65 with RE_Kenshi 0.3.5: heightmap replacement (`fullmap.tif` + `RE_Kenshi.json`), empty `features.dat`, empty `fogfeatures.dat`, and road-stripped `new_overlay.*.png` tiles boot cleanly into the game. The `leveldata/` clearing step (clearing all 453 zones, towns, and roads) currently crashes original Kenshi 1.0.65 on load and should be treated as MeitouClient-only for now.
 
 ## Building from source
 
