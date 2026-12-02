@@ -8,7 +8,9 @@ public sealed class MainForm : Form
     readonly TextBox _txtModName = new() { Text = "MyCustomWorld" };
     readonly TextBox _txtOutput = new();
     readonly TextBox _txtHeightmap = new();
-    readonly CheckBox _chkLevelData = new() { Text = "Clear vanilla placed buildings (453 zones), towns, and road records (leveldata)", Checked = true, AutoSize = true };
+    readonly CheckBox _chkBuildings = new() { Text = "Clear vanilla placed buildings (13,049 buildings across 453 zones)", Checked = true, AutoSize = true };
+    readonly CheckBox _chkRoadRecords = new() { Text = "Clear vanilla road records (2,109 roads in leveldata.level)", Checked = true, AutoSize = true };
+    readonly CheckBox _chkTowns = new() { Text = "Clear vanilla town placements (304 towns; in original Kenshi, requires a custom start position or town)", Checked = false, AutoSize = true };
     readonly CheckBox _chkFeatures = new() { Text = "Clear vanilla map features (rocks, wrecks, ruins via empty features.dat)", Checked = true, AutoSize = true };
     readonly CheckBox _chkFog = new() { Text = "Clear vanilla placed fog volumes (empty fogfeatures.dat)", Checked = true, AutoSize = true };
     readonly CheckBox _chkRoads = new() { Text = "Strip road paint from ground overlays (new_overlay.*.png; keeps grass and dirt)", Checked = true, AutoSize = true };
@@ -24,8 +26,8 @@ public sealed class MainForm : Form
     public MainForm()
     {
         Text = "Kenshi World Map Tool";
-        ClientSize = new Size(760, 560);
-        MinimumSize = new Size(720, 540);
+        ClientSize = new Size(780, 610);
+        MinimumSize = new Size(740, 590);
         StartPosition = FormStartPosition.CenterScreen;
         Font = new Font("Segoe UI", 9.5f);
 
@@ -101,7 +103,9 @@ public sealed class MainForm : Form
         // 2. Options group
         var grp = new GroupBox { Text = "What this build changes (leaves your Kenshi install untouched)", Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10, 6, 10, 8) };
         var optFlow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true };
-        optFlow.Controls.Add(_chkLevelData);
+        optFlow.Controls.Add(_chkBuildings);
+        optFlow.Controls.Add(_chkRoadRecords);
+        optFlow.Controls.Add(_chkTowns);
         optFlow.Controls.Add(_chkFeatures);
         optFlow.Controls.Add(_chkFog);
         optFlow.Controls.Add(_chkRoads);
@@ -193,7 +197,9 @@ public sealed class MainForm : Form
             KenshiDir = _txtKenshi.Text.Trim(),
             ModName = _txtModName.Text.Trim(),
             OutputDir = _txtOutput.Text.Trim(),
-            ClearLevelData = _chkLevelData.Checked,
+            ClearBuildings = _chkBuildings.Checked,
+            ClearRoads = _chkRoadRecords.Checked,
+            ClearTowns = _chkTowns.Checked,
             ClearFeatures = _chkFeatures.Checked,
             ClearFogFeatures = _chkFog.Checked,
             StripRoadPaint = _chkRoads.Checked,

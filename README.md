@@ -17,8 +17,8 @@ Every option is a checkbox so you can run only the steps you need:
 
 ## Compatibility
 
-- [MeitouClient](https://meitou.kenshi.wiki) 0.24.3: all five steps tested live in-game (0 buildings, 0 map features, 0 towns, 0 mod problems, custom heightmap at exact expected elevation).
-- Original Kenshi 1.0.65 with RE_Kenshi 0.3.5: heightmap replacement (`fullmap.tif` + `RE_Kenshi.json`), empty `features.dat`, empty `fogfeatures.dat`, and road-stripped `new_overlay.*.png` tiles boot cleanly into the game. The `leveldata/` clearing step (clearing all 453 zones, towns, and roads) currently crashes original Kenshi 1.0.65 on load and should be treated as MeitouClient-only for now.
+- [MeitouClient](https://meitou.kenshi.wiki) 0.24.3: all steps tested live in-game (0 buildings, 0 map features, 0 towns, 0 mod problems, custom heightmap at exact expected elevation).
+- Original Kenshi 1.0.65 with RE_Kenshi 0.3.5: clearing all 13,049 buildings (453 `.zone` files), clearing all 2,109 road records (`leveldata.level`), empty `features.dat`, empty `fogfeatures.dat`, road-stripped `new_overlay.*.png` tiles, and `fullmap.tif` + `RE_Kenshi.json` all tested live in-game with zero crashes. Clearing all 304 vanilla town placements (`Clear vanilla town placements`, unchecked by default) crashes original Kenshi if you boot a vanilla town-based start (such as Wanderer, which spawns in The Hub) or load an existing save whose buildings still reference removed towns; use it in original Kenshi only with a mod that supplies its own start position (`force start pos = true`) or custom town.
 
 ## Building from source
 

@@ -11,7 +11,9 @@ public sealed class BuildOptions
     public string KenshiDir { get; set; } = "";
     public string ModName { get; set; } = "MyCustomWorld";
     public string OutputDir { get; set; } = "";
-    public bool ClearLevelData { get; set; } = true;
+    public bool ClearBuildings { get; set; } = true;
+    public bool ClearRoads { get; set; } = true;
+    public bool ClearTowns { get; set; } = false;
     public bool ClearFeatures { get; set; } = true;
     public bool ClearFogFeatures { get; set; } = true;
     public bool StripRoadPaint { get; set; } = true;
@@ -75,9 +77,9 @@ public static class WorldMapBuilder
         }
         log($"Output folder: {outDir}");
 
-        if (opt.ClearLevelData)
+        if (opt.ClearBuildings || opt.ClearRoads || opt.ClearTowns)
         {
-            ClearZonesAndLevelData(dataDir, outDir, rep, log);
+            ClearZonesAndLevelData(dataDir, outDir, opt, rep, log);
         }
 
         if (opt.ClearFeatures)
@@ -155,7 +157,7 @@ public static class WorldMapBuilder
         return rep;
     }
 
-    static void ClearZonesAndLevelData(string dataDir, string outDir, BuildReport rep, Action<string> log)
+    static void ClearZonesAndLevelData(string dataDir, string outDir, BuildOptions opt, BuildReport rep, Action<string> log)
     {
         string baseLevelRoot = Path.Combine(dataDir, "newland", "leveldata");
         string outLevelDir = Path.Combine(outDir, "leveldata");
@@ -175,122 +177,141 @@ public static class WorldMapBuilder
             string layerDir = string.IsNullOrEmpty(layer) ? baseLevelRoot : Path.Combine(baseLevelRoot, layer);
             if (!Directory.Exists(layerDir)) continue;
 
-            foreach (string zPath in Directory.EnumerateFiles(layerDir, "zone.*.zone"))
+            if (opt.ClearBuildings)
             {
-                string fileName = Path.GetFileName(zPath);
-                var parsed = FcsMinimal.ReadFile(zPath, readTrailingZoneSlots: true);
-                zoneNextId[fileName] = parsed.NextId;
-                zoneSlots[fileName] = parsed.TrailingSlots;
-
-                if (!zoneBuildings.TryGetValue(fileName, out var instMap))
-                    zoneBuildings[fileName] = instMap = new Dictionary<string, FcsMinimal.InstanceEntry>(StringComparer.Ordinal);
-
-                foreach (var rec in parsed.Records)
+                foreach (string zPath in Directory.EnumerateFiles(layerDir, "zone.*.zone"))
                 {
-                    if (rec.StringId != FcsMinimal.BuildingListId) continue;
-                    foreach (var inst in rec.Instances)
+                    string fileName = Path.GetFileName(zPath);
+                    var parsed = FcsMinimal.ReadFile(zPath, readTrailingZoneSlots: true);
+                    zoneNextId[fileName] = parsed.NextId;
+                    zoneSlots[fileName] = parsed.TrailingSlots;
+
+                    if (!zoneBuildings.TryGetValue(fileName, out var instMap))
+                        zoneBuildings[fileName] = instMap = new Dictionary<string, FcsMinimal.InstanceEntry>(StringComparer.Ordinal);
+
+                    foreach (var rec in parsed.Records)
                     {
-                        if (string.IsNullOrEmpty(inst.Target)) instMap.Remove(inst.Id);
-                        else instMap[inst.Id] = inst;
+                        if (rec.StringId != FcsMinimal.BuildingListId) continue;
+                        foreach (var inst in rec.Instances)
+                        {
+                            if (string.IsNullOrEmpty(inst.Target)) instMap.Remove(inst.Id);
+                            else instMap[inst.Id] = inst;
+                        }
                     }
                 }
             }
 
-            string levelPath = Path.Combine(layerDir, "leveldata.level");
-            if (File.Exists(levelPath))
+            if (opt.ClearTowns || opt.ClearRoads)
             {
-                var parsed = FcsMinimal.ReadFile(levelPath, readTrailingZoneSlots: false);
-                foreach (var rec in parsed.Records)
+                string levelPath = Path.Combine(layerDir, "leveldata.level");
+                if (File.Exists(levelPath))
                 {
-                    if (rec.Type == FcsMinimal.TypeTownInstanceList)
+                    var parsed = FcsMinimal.ReadFile(levelPath, readTrailingZoneSlots: false);
+                    foreach (var rec in parsed.Records)
                     {
-                        if (!townLists.TryGetValue(rec.StringId, out var entry))
-                            townLists[rec.StringId] = entry = (rec.Name, new Dictionary<string, FcsMinimal.InstanceEntry>(StringComparer.Ordinal));
-
-                        foreach (var inst in rec.Instances)
+                        if (opt.ClearTowns && rec.Type == FcsMinimal.TypeTownInstanceList)
                         {
-                            if (string.IsNullOrEmpty(inst.Target)) entry.Instances.Remove(inst.Id);
-                            else entry.Instances[inst.Id] = inst;
+                            if (!townLists.TryGetValue(rec.StringId, out var entry))
+                                townLists[rec.StringId] = entry = (rec.Name, new Dictionary<string, FcsMinimal.InstanceEntry>(StringComparer.Ordinal));
+
+                            foreach (var inst in rec.Instances)
+                            {
+                                if (string.IsNullOrEmpty(inst.Target)) entry.Instances.Remove(inst.Id);
+                                else entry.Instances[inst.Id] = inst;
+                            }
                         }
-                    }
-                    else if (rec.Type == FcsMinimal.TypeRoad)
-                    {
-                        bool isRemoved = rec.Bools.TryGetValue(FcsMinimal.RemovedKey, out bool rem) && rem;
-                        if (isRemoved) roads.Remove(rec.StringId);
-                        else roads[rec.StringId] = (rec.Name, false);
+                        else if (opt.ClearRoads && rec.Type == FcsMinimal.TypeRoad)
+                        {
+                            bool isRemoved = rec.Bools.TryGetValue(FcsMinimal.RemovedKey, out bool rem) && rem;
+                            if (isRemoved) roads.Remove(rec.StringId);
+                            else roads[rec.StringId] = (rec.Name, false);
+                        }
                     }
                 }
             }
         }
 
         // Write clearing zone files
-        foreach (var (fileName, instMap) in zoneBuildings.OrderBy(k => k.Key, StringComparer.Ordinal))
+        if (opt.ClearBuildings)
         {
-            if (instMap.Count == 0) continue;
-            var outRec = new FcsMinimal.RecordEntry
+            foreach (var (fileName, instMap) in zoneBuildings.OrderBy(k => k.Key, StringComparer.Ordinal))
             {
-                Type = FcsMinimal.TypeInstanceCollection,
-                Name = "0",
-                StringId = FcsMinimal.BuildingListId
-            };
-            foreach (var inst in instMap.Values)
-            {
-                outRec.Instances.Add(new FcsMinimal.InstanceEntry
+                if (instMap.Count == 0) continue;
+                var outRec = new FcsMinimal.RecordEntry
                 {
-                    Id = inst.Id,
-                    Target = "",
-                    Position = inst.Position,
-                    Rotation = inst.Rotation
-                });
-            }
-            FcsMinimal.WriteV15File(
-                Path.Combine(outLevelDir, fileName),
-                zoneNextId.GetValueOrDefault(fileName),
-                [outRec],
-                zoneSlots.GetValueOrDefault(fileName) ?? []);
-            rep.ZonesWritten++;
-            rep.BuildingsCleared += instMap.Count;
-        }
-
-        // Write clearing leveldata.level
-        var outLevelRecs = new List<FcsMinimal.RecordEntry>();
-        foreach (var (sid, (name, instMap)) in townLists)
-        {
-            if (instMap.Count == 0) continue;
-            var outRec = new FcsMinimal.RecordEntry
-            {
-                Type = FcsMinimal.TypeTownInstanceList,
-                Name = name,
-                StringId = sid
-            };
-            foreach (var inst in instMap.Values)
-            {
-                outRec.Instances.Add(new FcsMinimal.InstanceEntry
+                    Type = FcsMinimal.TypeInstanceCollection,
+                    Name = "0",
+                    StringId = FcsMinimal.BuildingListId
+                };
+                foreach (var inst in instMap.Values)
                 {
-                    Id = inst.Id,
-                    Target = "",
-                    Position = inst.Position,
-                    Rotation = inst.Rotation
-                });
-                rep.TownsCleared++;
+                    outRec.Instances.Add(new FcsMinimal.InstanceEntry
+                    {
+                        Id = inst.Id,
+                        Target = "",
+                        Position = inst.Position,
+                        Rotation = inst.Rotation
+                    });
+                }
+                FcsMinimal.WriteV15File(
+                    Path.Combine(outLevelDir, fileName),
+                    zoneNextId.GetValueOrDefault(fileName),
+                    [outRec],
+                    zoneSlots.GetValueOrDefault(fileName) ?? []);
+                rep.ZonesWritten++;
+                rep.BuildingsCleared += instMap.Count;
             }
-            outLevelRecs.Add(outRec);
         }
 
-        foreach (var (sid, (name, _)) in roads)
+        // Write clearing leveldata.level when towns or roads are cleared
+        if (opt.ClearTowns || opt.ClearRoads)
         {
-            var outRec = new FcsMinimal.RecordEntry
+            var outLevelRecs = new List<FcsMinimal.RecordEntry>();
+            if (opt.ClearTowns)
             {
-                Type = FcsMinimal.TypeRoad,
-                Name = name,
-                StringId = sid
-            };
-            outRec.Bools[FcsMinimal.RemovedKey] = true;
-            outLevelRecs.Add(outRec);
-            rep.RoadsRemoved++;
+                foreach (var (sid, (name, instMap)) in townLists)
+                {
+                    if (instMap.Count == 0) continue;
+                    var outRec = new FcsMinimal.RecordEntry
+                    {
+                        Type = FcsMinimal.TypeTownInstanceList,
+                        Name = name,
+                        StringId = sid
+                    };
+                    foreach (var inst in instMap.Values)
+                    {
+                        outRec.Instances.Add(new FcsMinimal.InstanceEntry
+                        {
+                            Id = inst.Id,
+                            Target = "",
+                            Position = inst.Position,
+                            Rotation = inst.Rotation
+                        });
+                        rep.TownsCleared++;
+                    }
+                    outLevelRecs.Add(outRec);
+                }
+            }
+
+            if (opt.ClearRoads)
+            {
+                foreach (var (sid, (name, _)) in roads)
+                {
+                    var outRec = new FcsMinimal.RecordEntry
+                    {
+                        Type = FcsMinimal.TypeRoad,
+                        Name = name,
+                        StringId = sid
+                    };
+                    outRec.Bools[FcsMinimal.RemovedKey] = true;
+                    outLevelRecs.Add(outRec);
+                    rep.RoadsRemoved++;
+                }
+            }
+
+            FcsMinimal.WriteV15File(Path.Combine(outLevelDir, "leveldata.level"), 0, outLevelRecs);
         }
 
-        FcsMinimal.WriteV15File(Path.Combine(outLevelDir, "leveldata.level"), 0, outLevelRecs);
         log($"Cleared {rep.BuildingsCleared:N0} buildings across {rep.ZonesWritten} zones, {rep.TownsCleared:N0} town placements, and {rep.RoadsRemoved:N0} roads.");
     }
 
